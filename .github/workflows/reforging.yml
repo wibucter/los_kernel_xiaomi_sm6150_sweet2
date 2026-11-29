@@ -110,6 +110,14 @@ jobs:
       - name: 🧩 Generate Defconfig
         run: make O=out ARCH=arm64 vendor/sweet_defconfig
 
+      - name: 🔍 Verify KernelSU Config
+        run: |
+          set -e
+          grep -E '^(CONFIG_KSU|CONFIG_KPROBES|CONFIG_KRETPROBES|CONFIG_EXT4_FS)=' out/.config
+          grep -q '^CONFIG_KSU=y$' out/.config
+          grep -q '^CONFIG_KPROBES=y$' out/.config
+          grep -q '^CONFIG_EXT4_FS=y$' out/.config
+
       - name: 🔨 Build Kernel
         run: |
           CLANG="$HOME/toolchains/neutron-clang"
