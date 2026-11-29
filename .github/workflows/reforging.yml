@@ -4,6 +4,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  tracker:
+    name: Create Time Tracker
+    runs-on: ubuntu-latest
+    outputs:
+      build_time: ${{ steps.time.outputs.build_time }}
+    steps:
+      - name: 🕒 Generate Build Time
+        id: time
+        run: echo "build_time=$(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M')" >> "$GITHUB_OUTPUT"
+
   Reforging:
     name: Reforging - ${{ matrix.build_type }}
     runs-on: ubuntu-latest
