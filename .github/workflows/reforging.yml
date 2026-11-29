@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: 🕒 Generate Build Time
         id: time
-        run: echo "build_time=$(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M')" >> "$GITHUB_OUTPUT"
+        run: echo "build_time=$(TZ=Asia/Jakarta date +'%d%m%Y-%H%M')" >> "$GITHUB_OUTPUT"
 
   Reforging:
     name: Reforging - ${{ matrix.build_type }}
