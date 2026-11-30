@@ -4,16 +4,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  tracker:
-    name: Create Time Tracker
-    runs-on: ubuntu-latest
-    outputs:
-      build_time: ${{ steps.time.outputs.build_time }}
-    steps:
-      - name: 🕒 Generate Build Time
-        id: time
-        run: echo "build_time=$(TZ=Asia/Jakarta date +'%d%m%Y-%H%M')" >> "$GITHUB_OUTPUT"
 
+  
   Reforging:
     name: Reforging - ${{ matrix.build_type }}
     runs-on: ubuntu-latest
@@ -27,7 +19,7 @@ jobs:
       KBUILD_BUILD_HOST: LineageOS
       BUILD_TYPE: ${{ matrix.build_type }}
       REF_NAME: ${{ github.ref_name }}
-      BUILD_TIME: ${{ needs.tracker.outputs.build_time }}
+      BUILD_TIME: $(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M')"
 
     steps:
       - name: 📥 Checkout Kernel
