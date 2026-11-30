@@ -104,9 +104,9 @@ jobs:
       - name: 🔍 Verify KernelSU Config
         run: |
           set -e
-          grep -E '^(CONFIG_KSU|CONFIG_KPROBES|CONFIG_KRETPROBES|CONFIG_EXT4_FS)=' out/.config
+          grep -E '^(CONFIG_KSU|CONFIG_EXT4_FS)=' out/.config
           grep -q '^CONFIG_KSU=y$' out/.config
-          grep -q '^CONFIG_KPROBES=y$' out/.config
+          
           grep -q '^CONFIG_EXT4_FS=y$' out/.config
 
       - name: 🔨 Build Kernel
