@@ -18,7 +18,7 @@ jobs:
       KBUILD_BUILD_HOST: LineageOS
       BUILD_TYPE: ${{ matrix.build_type }}
       REF_NAME: ${{ github.ref_name }}
-      BUILD_TIME: $(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M')
+      BUILD_TIME: ${{ $(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M') 
 
     steps:
       - name: 📥 Checkout Kernel
@@ -28,6 +28,9 @@ jobs:
 
       - name: ⏰ Prepare timezone
         run: sudo ln -sf /usr/share/zoneinfo/Asia/Jakarta /etc/localtime
+        
+      - name: ⏰ Check time
+        run: echo "Time is $BUILD_TIME"
 
       - name: 📦 Install Dependencies
         run: |
@@ -104,9 +107,9 @@ jobs:
       - name: 🔍 Verify KernelSU Config
         run: |
           set -e
-          grep -E '^(CONFIG_KSU|CONFIG_EXT4_FS)=' out/.config
+          grep -E '^(CONFIG_KSU|CONFIG_KPROBES|CONFIG_KRETPROBES|CONFIG_EXT4_FS)=' out/.config
           grep -q '^CONFIG_KSU=y$' out/.config
-          
+          grep -q '^CONFIG_KPROBES=y$' out/.config
           grep -q '^CONFIG_EXT4_FS=y$' out/.config
 
       - name: 🔨 Build Kernel
