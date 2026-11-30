@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
 
 jobs:
-
-  
+   
   Reforging:
     name: Reforging - ${{ matrix.build_type }}
     runs-on: ubuntu-latest
@@ -59,7 +58,7 @@ jobs:
       - name: 🔐 Setup KernelSU + NoMount
         if: matrix.build_type == 'KSU-AOSP' || matrix.build_type == 'KSU-OEM'
         run: |
-          curl -LSs https://raw.githubusercontent.com/manipvlator/KernelSU/refs/heads/main/kernel/setup.sh | bash -s main
+          curl -LSs https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/refs/heads/main/kernel/setup.sh | bash -s builtin
           curl -LSs https://raw.githubusercontent.com/maxsteeel/nomount/refs/heads/dev/kernel/setup.sh | bash -
 
       - name: 📱 Patch Panel Dimensions
@@ -102,6 +101,14 @@ jobs:
       - name: 🧩 Generate Defconfig
         run: make O=out ARCH=arm64 vendor/sweet_defconfig
 
+      - name: 🔍 Verify KernelSU Config
+        run: |
+          set -e
+          grep -E '^(CONFIG_KSU|CONFIG_KPROBES|CONFIG_KRETPROBES|CONFIG_EXT4_FS)=' out/.config
+          grep -q '^CONFIG_KSU=y$' out/.config
+          grep -q '^CONFIG_KPROBES=y$' out/.config
+          grep -q '^CONFIG_EXT4_FS=y$' out/.config
+
       - name: 🔨 Build Kernel
         run: |
           CLANG="$HOME/toolchains/neutron-clang"
@@ -116,8 +123,7 @@ jobs:
             CROSS_COMPILE_ARM32="$GCC32/bin/arm-eabi-" \
             KBUILD_BUILD_USER="$KBUILD_BUILD_USER" \
             KBUILD_BUILD_HOST="$KBUILD_BUILD_HOST" \
-            KBUILD_COMPILER_STRING="Neutron clang version 24.0.0"
-            
+            KBUILD_COMPILER_STRING="Neutron clang version 24.0.0"            
 
 
       - name: ✅ Verify Kernel Build
