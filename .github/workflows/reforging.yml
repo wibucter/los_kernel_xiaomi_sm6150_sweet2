@@ -5,6 +5,16 @@ on:
 
 jobs:
 
+  tracker:
+    name: Create Time Tracker
+    runs-on: ubuntu-latest
+    outputs:
+      build_time: ${{ steps.time.outputs.build_time }}
+    steps:
+      - name: 🕒 Generate Build Time
+        id: time
+        run: echo "build_time=$(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M')" >> "$GITHUB_OUTPUT"
+        
   
   Reforging:
     name: Reforging - ${{ matrix.build_type }}
@@ -19,7 +29,7 @@ jobs:
       KBUILD_BUILD_HOST: LineageOS
       BUILD_TYPE: ${{ matrix.build_type }}
       REF_NAME: ${{ github.ref_name }}
-      BUILD_TIME: $(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M')
+      BUILD_TIME: ${{ needs.tracker.outputs.build_time }}
 
     steps:
       - name: 📥 Checkout Kernel
@@ -28,7 +38,7 @@ jobs:
           fetch-depth: 1
 
       - name: ⏰ Prepare timezone
-        run: sudo ln -sf /usr/share/zoneinfo/Asia/Jakarta /etc/localtime
+        run: sudo ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime
 
       - name: 📦 Install Dependencies
         run: |
@@ -38,7 +48,6 @@ jobs:
       - name: ⚙️ Setup Environment
         run: |
           set -e
-          # Nama branch bisa mengandung "/" atau karakter aneh, rapikan untuk nama file/artifact
           SAFE_REF="$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
           echo "SAFE_REF=$SAFE_REF" >> "$GITHUB_ENV"
 
