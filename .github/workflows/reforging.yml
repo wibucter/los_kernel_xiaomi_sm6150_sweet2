@@ -132,10 +132,10 @@ jobs:
         with:
             name: debug-${{ env.BUILD_TYPE }}-${{ env.SAFE_REF }}
             path: |
-            out/.config
-            out/include/config/auto.conf
-            out/include/generated/autoconf.h
-            build.log
+             out/.config
+             out/include/config/auto.conf
+             out/include/generated/autoconf.h
+             build.log
             if-no-files-found: warn
             retention-days: 7
       
