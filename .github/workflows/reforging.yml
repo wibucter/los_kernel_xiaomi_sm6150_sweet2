@@ -107,8 +107,6 @@ jobs:
       - name: 🧩 Generate Defconfig
         run: |
           make O=out ARCH=arm64 vendor/sweet_defconfig
-          ./scripts/config --file out/.config --enable HEADERS_INSTALL
-          make O=out ARCH=arm64 olddefconfig
 
       - name: 🔨 Build Kernel
         run: |
