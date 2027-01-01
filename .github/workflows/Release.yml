@@ -1,105 +1,66 @@
-
 name: Publish Release
 
 on:
-  workflow_run:
-    workflows:
-      - Build
-    types:
-      - completed
-    branches:
-      - main
-
   workflow_dispatch:
     inputs:
-      run_id:
-        description: "ID of the workflow run containing the artifacts"
-        required: true
-        type: string
-      tag_name:
-        description: "Release tag (optional, defaults to build-RUN_ID)"
+      tag:
         required: false
         type: string
+      prerelease:
+        required: false
+        default: false
+        type: boolean
 
 permissions:
-  actions: read
   contents: write
+  actions: read
 
 jobs:
   release:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
 
-    env:
-      SOURCE_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.run_id }}
-
     steps:
-      - name: Validate source workflow run
-        id: source
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and extract latest build artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ env.SOURCE_RUN_ID }}
-        shell: bash
         run: |
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || exit 1
+          RUN_ID=$(gh run list \
+            --workflow build.yml \
+            --branch "${{ github.ref_name }}" \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId')
 
-          run_data="$(gh api "repos/${GH_REPO}/actions/runs/${RUN_ID}")"
-
-          if [[ "$(jq -r '.repository.full_name' <<< "$run_data")" != "$GH_REPO" ]]; then
-            echo "Workflow run belongs to another repository"
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "No successful build.yml run found on branch ${{ github.ref_name }}" >&2
             exit 1
           fi
 
-          if [[ "$(jq -r '.status' <<< "$run_data")" != "completed" ]]; then
-            echo "Workflow run has not completed"
-            exit 1
-          fi
-
-          if [[ "$(jq -r '.conclusion' <<< "$run_data")" != "success" ]]; then
-            echo "Workflow run was not successful"
-            exit 1
-          fi
-
-          echo "sha=$(jq -r '.head_sha' <<< "$run_data")" >> "$GITHUB_OUTPUT"
-
-      
-      - name: Prepare release tag
-        id: meta
-        env:
-          INPUT_TAG: ${{ inputs.tag_name }}
-          SOURCE_RUN_ID: ${{ env.SOURCE_RUN_ID }}
-        shell: bash
-        run: |
-          if [[ -n "$INPUT_TAG" ]]; then
-            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=build-$SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Download artifacts as ZIP
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ env.SOURCE_RUN_ID }}
-        shell: bash
-        run: |
-          mkdir -p artifacts
-
-          gh api "repos/${GH_REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.expired == false) | [.id, .name] | @tsv' |
-          while IFS=$'\t' read -r artifact_id artifact_name; do
-            gh api "repos/${GH_REPO}/actions/artifacts/${artifact_id}/zip" \
-              > "artifacts/${artifact_name}.zip"
-          done
+          rm -rf release-artifacts
+          mkdir -p release-artifacts
+          gh run download "$RUN_ID" --name Artifacts --dir release-artifacts
+          ls -la release-artifacts
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          target_commitish: ${{ steps.source.outputs.sha }}
-          name: ${{ steps.meta.outputs.tag }}
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-          files: |
-            artifacts/*.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="build-$(date -u +%Y%m%d-%H%M%S)"
+          fi
+
+          PRERELEASE_FLAG=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          gh release create "$TAG" release-artifacts/*.jar \
+            --target "${{ github.sha }}" \
+            --title "$TAG" \
+            --generate-notes \
+            $PRERELEASE_FLAG
