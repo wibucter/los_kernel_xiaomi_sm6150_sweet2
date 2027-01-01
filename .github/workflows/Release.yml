@@ -1,4 +1,3 @@
-
 name: Publish Release
 
 on:
@@ -13,13 +12,18 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "ID of the workflow run containing the artifacts"
-        required: true
+        description: "ID of the workflow run containing the artifacts (leave empty to auto-detect latest successful build)"
+        required: false
         type: string
       tag_name:
         description: "Release tag (optional, defaults to build-RUN_ID)"
         required: false
         type: string
+      prerelease:
+        description: "Mark release as pre-release"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -30,19 +34,31 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
 
-    env:
-      SOURCE_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.run_id }}
-
     steps:
-      - name: Validate source workflow run
+      - name: Resolve and validate source workflow run
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ env.SOURCE_RUN_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
         shell: bash
         run: |
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || exit 1
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            RUN_ID="$EVENT_RUN_ID"
+          elif [[ -n "$INPUT_RUN_ID" ]]; then
+            RUN_ID="$INPUT_RUN_ID"
+          else
+            RUN_ID="$(gh api "repos/${GH_REPO}/actions/workflows/reforging.yml/runs?status=success&per_page=1" \
+              --jq '.workflow_runs[0].id // empty')"
+            if [[ -z "$RUN_ID" ]]; then
+              echo "No successful workflow run found"
+              exit 1
+            fi
+          fi
+
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "Invalid run ID: $RUN_ID"; exit 1; }
 
           run_data="$(gh api "repos/${GH_REPO}/actions/runs/${RUN_ID}")"
 
@@ -61,14 +77,14 @@ jobs:
             exit 1
           fi
 
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "sha=$(jq -r '.head_sha' <<< "$run_data")" >> "$GITHUB_OUTPUT"
 
-      
       - name: Prepare release tag
         id: meta
         env:
           INPUT_TAG: ${{ inputs.tag_name }}
-          SOURCE_RUN_ID: ${{ env.SOURCE_RUN_ID }}
+          SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
         shell: bash
         run: |
           if [[ -n "$INPUT_TAG" ]]; then
@@ -81,7 +97,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ env.SOURCE_RUN_ID }}
+          RUN_ID: ${{ steps.source.outputs.run_id }}
         shell: bash
         run: |
           mkdir -p artifacts
@@ -97,8 +113,11 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          target_commitish: ${{ steps.source.outputs.sha }}
           name: ${{ steps.meta.outputs.tag }}
+          body: |
+            Source run: ${{ steps.source.outputs.run_id }}
+            Source commit: ${{ steps.source.outputs.sha }}
+          prerelease: ${{ inputs.prerelease || false }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
