@@ -63,7 +63,7 @@ jobs:
       - name: 🔐 Setup KernelSU + NoMount
         if: matrix.build_type == 'KSU-AOSP' || matrix.build_type == 'KSU-OEM'
         run: |
-          curl -LSs https://raw.githubusercontent.com/LyraVoid/FinaSU/refs/heads/master/kernel/setup.sh | bash -
+          curl -LSs https://raw.githubusercontent.com/LyraVoid/FinaSU/refs/heads/master/kernel/setup.sh
           curl -LSs https://raw.githubusercontent.com/maxsteeel/nomount/refs/heads/dev/kernel/setup.sh | bash -
 
       - name: 📱 Patch Panel Dimensions
@@ -104,7 +104,10 @@ jobs:
           fi
 
       - name: 🧩 Generate Defconfig
-        run: make O=out ARCH=arm64 vendor/sweet_defconfig
+        run: |
+          make O=out ARCH=arm64 vendor/sweet_defconfig
+          ./scripts/config --file out/.config --enable HEADERS_INSTALL
+          make O=out ARCH=arm64 olddefconfig
 
       - name: 🔨 Build Kernel
         run: |
@@ -121,8 +124,21 @@ jobs:
             KBUILD_BUILD_USER="$KBUILD_BUILD_USER" \
             KBUILD_BUILD_HOST="$KBUILD_BUILD_HOST" \
             KBUILD_COMPILER_STRING="Neutron clang version 24.0.0" \
-            KSU_REQUIRE_PREINIT=1
+            KSU_REQUIRE_PREINIT=1 2>&1 | tee build.log
 
+      - name: Upload debug artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+            name: debug-${{ env.BUILD_TYPE }}-${{ env.SAFE_REF }}
+            path: |
+            out/.config
+            out/include/config/auto.conf
+            out/include/generated/autoconf.h
+            build.log
+            if-no-files-found: warn
+            retention-days: 7
+      
       - name: ✅ Verify Kernel Build
         run: |
           set -e
