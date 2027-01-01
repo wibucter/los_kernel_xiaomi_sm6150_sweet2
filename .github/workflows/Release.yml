@@ -113,8 +113,10 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          target_commitish: ${{ steps.source.outputs.sha }}
           name: ${{ steps.meta.outputs.tag }}
+          body: |
+            Source run: ${{ steps.source.outputs.run_id }}
+            Source commit: ${{ steps.source.outputs.sha }}
           prerelease: ${{ inputs.prerelease || false }}
           generate_release_notes: true
           fail_on_unmatched_files: true
