@@ -64,6 +64,7 @@ jobs:
         if: matrix.build_type == 'KSU-AOSP' || matrix.build_type == 'KSU-OEM'
         run: |
           curl -LSs https://raw.githubusercontent.com/LyraVoid/FinaSU/refs/heads/master/kernel/setup.sh | bash -
+          grep -q '<linux/ratelimit.h>' drivers/kernelsu/feature/kernel_umount.c || sed -i '1i #include <linux/ratelimit.h>' drivers/kernelsu/feature/kernel_umount.c
           curl -LSs https://raw.githubusercontent.com/maxsteeel/nomount/refs/heads/dev/kernel/setup.sh | bash -
 
       - name: 📱 Patch Panel Dimensions
