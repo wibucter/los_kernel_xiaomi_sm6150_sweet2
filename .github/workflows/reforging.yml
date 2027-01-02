@@ -65,6 +65,65 @@ jobs:
         run: |
           curl -LSs https://raw.githubusercontent.com/LyraVoid/FinaSU/refs/heads/master/kernel/setup.sh | bash -s -- v2.4.0
           grep -q '<linux/ratelimit.h>' drivers/kernelsu/feature/kernel_umount.c || sed -i '1i #include <linux/ratelimit.h>' drivers/kernelsu/feature/kernel_umount.c
+          python3 - << 'EOF'
+          from pathlib import Path
+          
+          p = Path("drivers/kernelsu/hook/arm64/patch_memory.c")
+          text = p.read_text()
+          
+          old = """    pud = pud_offset(p4d, addr);
+              if (pud_none(*pud) || pud_bad(*pud))
+                  goto fail;
+          #if defined(pud_leaf)
+              if (pud_leaf(*pud)) {
+                  return __pud_to_phys(*pud) + ((addr & ~PUD_MASK));
+              }
+          #endif
+          
+              pmd = pmd_offset(pud, addr);
+          #if defined(pmd_leaf)
+              if (pmd_leaf(*pmd)) {
+                  return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
+              }
+          #endif
+          
+              if (pmd_none(*pmd) || pmd_bad(*pmd))
+                  goto fail;"""
+          
+          new = """    pud = pud_offset(p4d, addr);
+              if (pud_none(*pud))
+                  goto fail;
+          #if defined(pud_leaf)
+              if (pud_leaf(*pud)) {
+                  return __pud_to_phys(*pud) + ((addr & ~PUD_MASK));
+              }
+          #elif defined(pud_sect)
+              if (pud_sect(*pud)) {
+                  return __pud_to_phys(*pud) + ((addr & ~PUD_MASK));
+              }
+          #endif
+              if (pud_bad(*pud))
+                  goto fail;
+          
+              pmd = pmd_offset(pud, addr);
+              if (pmd_none(*pmd))
+                  goto fail;
+          #if defined(pmd_leaf)
+              if (pmd_leaf(*pmd)) {
+                  return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
+              }
+          #elif defined(pmd_sect)
+              if (pmd_sect(*pmd)) {
+                  return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
+              }
+          #endif
+          
+              if (pmd_bad(*pmd))
+                  goto fail;"""
+          
+          assert old in text, "patch_memory.c block not found"
+          p.write_text(text.replace(old, new, 1))
+          EOF
           curl -LSs https://raw.githubusercontent.com/maxsteeel/nomount/refs/heads/dev/kernel/setup.sh | bash -
 
       - name: 📱 Patch Panel Dimensions
